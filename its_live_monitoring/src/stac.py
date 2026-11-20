@@ -84,9 +84,13 @@ def add_stac_item_to_catalog(stac_item: dict, items_endpoint: str) -> requests.R
     return response
 
 
-def stac_item_from_message(message: dict) -> dict:
+def stac_item_from_message(message: dict) -> dict | None:
     bucket = message["s3"]["bucket"]["name"]
     key = message["s3"]["object"]["key"]
+
+    if not key.endswith('.stac.json'):
+        log.debug(f'Skipping! Message did not contain a STAC item: s3://{bucket}/{key}')
+        return None
 
     log.info(f'loading STAC item from s3://{bucket}/{key}')
     response = s3.get_object(Bucket=bucket, Key=key)
@@ -132,16 +136,17 @@ def lambda_handler(event: dict, context: object) -> dict:
         AWS SQS batchItemFailures JSON response including messages that failed to be processed
     """
     batch_item_failures = []
-    for record in event['Records']:
+    for event_record in event['Records']:
         try:
-            body = json.loads(record['body'])
+            body = json.loads(event_record['body'])
             message = json.loads(body['Message'])
-
-            item = stac_item_from_message(message)
-            process_stac_item(item)
+            for s3_record in message['records']:
+                item = stac_item_from_message(s3_record)
+                if item is not None:
+                    process_stac_item(item)
         except Exception:
-            log.exception(f'Could not process message {record["messageId"]}')
-            batch_item_failures.append({'itemIdentifier': record['messageId']})
+            log.exception(f'Could not process message {event_record["messageId"]}')
+            batch_item_failures.append({'itemIdentifier': event_record['messageId']})
     return {'batchItemFailures': batch_item_failures}
 
 

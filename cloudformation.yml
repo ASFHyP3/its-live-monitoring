@@ -121,6 +121,7 @@ Resources:
         granule_ur:
           - suffix: '-BURST'
 
+  # FIXME: Add STACLambda! Oh. And susbcribe to bucket notifications for its-live-data (prod) and its-live-data-test (test)
   Lambda:
     Type: AWS::Lambda::Function
     Properties:
