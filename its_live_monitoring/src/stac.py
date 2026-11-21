@@ -111,7 +111,6 @@ def stac_item_from_uri(item_uri: str) -> dict:
 
 
 def process_stac_item(item: dict) -> None:
-
         log.info(f'Adding {item["id"]} to {config.STAC_ITEMS_ENDPOINT}')
         try:
             add_stac_item_to_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
