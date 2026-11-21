@@ -38,6 +38,19 @@ def get_landsat_stac_item(scene: str) -> pystac.Item:  # noqa: D103
     return item
 
 
+def _instruments_qualify(item: pystac.item.Item) -> bool:
+    if item.properties['platform'] in ('LANDSAT_4', 'LANDSAT_5'):
+        return bool('TM' in item.properties['instruments'])
+
+    elif item.properties['platform'] == 'LANDSAT_7':
+        return bool('ETM' in item.properties['instruments'])
+
+    elif item.properties['platform'] in ('LANDSAT_8', 'LANDSAT_9'):
+        return bool('OLI' in item.properties['instruments'])
+
+    else:
+        raise ValueError(f'Platform not supported: {item.properties['platform']}')
+
 def qualifies_for_landsat_processing(
     item: pystac.item.Item, *, max_cloud_cover: int = LANDSAT_MAX_CLOUD_COVER_PERCENT, log_level: int = logging.DEBUG
 ) -> bool:
@@ -55,10 +68,6 @@ def qualifies_for_landsat_processing(
         log.log(log_level, f'{item.id} disqualifies for processing because it is from the wrong collection')
         return False
 
-    if 'OLI' not in item.properties['instruments']:
-        log.log(log_level, f'{item.id} disqualifies for processing because it was not imaged with the right instrument')
-        return False
-
     if item.properties['landsat:collection_category'] not in ['T1', 'T2']:
         log.log(log_level, f'{item.id} disqualifies for processing because it is from the wrong tier')
         return False
@@ -73,6 +82,10 @@ def qualifies_for_landsat_processing(
 
     if item.properties['landsat:cloud_cover_land'] > max_cloud_cover:
         log.log(log_level, f'{item.id} disqualifies for processing because it has too much cloud cover')
+        return False
+
+    if not _instruments_qualify(item):
+        log.log(log_level, f'{item.id} disqualifies for processing because it was not imaged with the right instrument')
         return False
 
     log.log(log_level, f'{item.id} qualifies for processing')
