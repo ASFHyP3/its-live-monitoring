@@ -51,6 +51,7 @@ def _instruments_qualify(item: pystac.item.Item) -> bool:
     else:
         raise ValueError(f'Platform not supported: {item.properties['platform']}')
 
+
 def qualifies_for_landsat_processing(
     item: pystac.item.Item, *, max_cloud_cover: int = LANDSAT_MAX_CLOUD_COVER_PERCENT, log_level: int = logging.DEBUG
 ) -> bool:
@@ -66,6 +67,10 @@ def qualifies_for_landsat_processing(
     """
     if item.collection_id != LANDSAT_COLLECTION_NAME:
         log.log(log_level, f'{item.id} disqualifies for processing because it is from the wrong collection')
+        return False
+
+    if item.properties['platform'] in ('LANDSAT_1', 'LANDSAT_2', 'LANDSAT_3', 'LANDSAT_6'):
+        log.log(log_level, f'{item.id} disqualifies for processing because it is from an unsupported platform')
         return False
 
     if item.properties['landsat:collection_category'] not in ['T1', 'T2']:
