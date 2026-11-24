@@ -5,11 +5,13 @@ import logging
 from datetime import timedelta
 from pathlib import Path
 
+import boto3
 import geopandas as gpd
 import pandas as pd
 import pystac
 import pystac_client
-import requests
+from botocore import UNSIGNED
+from botocore.client import Config
 
 import config
 
@@ -27,24 +29,10 @@ SENTINEL2_MIN_PAIR_SEPARATION_IN_DAYS = 5
 SENTINEL2_MAX_CLOUD_COVER_PERCENT = 70
 SENTINEL2_MIN_DATA_COVERAGE = 70
 
-SESSION = requests.Session()
+S3 = boto3.client('s3', config=Config(signature_version=UNSIGNED))
 
 log = logging.getLogger('its_live_monitoring')
 log.setLevel(config.LOGGING_LEVEL)
-
-
-def raise_for_missing_in_google_cloud(scene_name: str) -> None:
-    """Raises a 'requests.HTTPError' if the scene is not in Google Cloud yet.
-
-    Args:
-        scene_name: The scene to check for in Google Cloud.
-    """
-    root_url = 'https://storage.googleapis.com/gcp-public-data-sentinel-2/tiles'
-    tile = f'{scene_name[39:41]}/{scene_name[41:42]}/{scene_name[42:44]}'
-
-    manifest_url = f'{root_url}/{tile}/{scene_name}.SAFE/manifest.safe'
-    response = requests.head(manifest_url)
-    response.raise_for_status()
 
 
 def get_data_coverage_for_item(item: pystac.Item) -> float:
@@ -56,11 +44,11 @@ def get_data_coverage_for_item(item: pystac.Item) -> float:
     Returns:
         data_coverage: The data coverage percentage as a float.
     """
-    tile_info_path = item.assets['tileinfo_metadata'].href.replace('s3://', 'https://roda.sentinel-hub.com/')
+    bucket, key = item.assets['tileinfo_metadata'].href.replace('s3://', '').split('/', 1)
 
-    response = SESSION.get(tile_info_path)
-    response.raise_for_status()
-    data_coverage = response.json()['dataCoveragePercentage']
+    response = S3.get_object(Bucket=bucket, Key=key)
+    content = response['Body'].read().decode('utf-8')
+    data_coverage = json.loads(content)['dataCoveragePercentage']
 
     return data_coverage
 
@@ -69,19 +57,31 @@ def get_sentinel2_stac_item(scene: str) -> pystac.Item:
     """Retrieves a STAC item from the Sentinel-2 L1C Collection, throws ValueError if none found.
 
     Args:
-        scene: The element84 scene name for the desired stac item.
+        scene: The element84 scene name or ESA SAFE name for the desired stac item.
 
     Returns:
         item: The desired stac item.
     """
-    results = SENTINEL2_CATALOG.search(collections=[SENTINEL2_COLLECTION_NAME], query=[f's2:product_uri={scene}.SAFE'])
-    items = [item for page in results.pages() for item in page]
-    if (n_items := len(items)) != 1:
-        raise ValueError(
-            f'{n_items} items for {scene} found in Sentinel-2 STAC collection: '
-            f'{SENTINEL2_CATALOG_API}/collections/{SENTINEL2_COLLECTION_NAME}'
-        )
-    item = items[0]
+    # Element84 IDs are abbreviated ESA scene names for "reasons" so we can't have nice things.
+    # If we know the Element84 ID we can look up the STAC item directly but, the SNS messages
+    # for L2 L1C data only includes the ESA SAFE name, so we may also have to search.
+    if len(scene) < 60:
+        item = SENTINEL2_COLLECTION.get_item(scene)
+        if item is None:
+            raise ValueError(
+                f'Scene {scene} not found in Sentinel-2 STAC collection: '
+                f'{SENTINEL2_CATALOG_API}/collections/{SENTINEL2_COLLECTION_NAME}'
+            )
+    else:
+        results = SENTINEL2_CATALOG.search(collections=[SENTINEL2_COLLECTION_NAME], query=[f's2:product_uri={scene}.SAFE'])
+        items = [item for page in results.pages() for item in page]
+        if (n_items := len(items)) != 1:
+            raise ValueError(
+                f'{n_items} items for {scene} found in Sentinel-2 STAC collection: '
+                f'{SENTINEL2_CATALOG_API}/collections/{SENTINEL2_COLLECTION_NAME}'
+            )
+        item = items[0]
+
     return item
 
 
