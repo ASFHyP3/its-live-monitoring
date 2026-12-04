@@ -2,9 +2,10 @@
 
 import json
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal, cast, Sequence
+from typing import Literal, cast
 
 import asf_search as asf
 import geopandas as gpd
@@ -23,7 +24,7 @@ NISAR_PRODUCTS_TO_PROCESS = ['RSLC']
 NISAR_POLS_TO_PROCESS = ['SH', 'SV', 'DH', 'DV', 'QP']
 NISAR_SEARCH_MATURITIES : Sequence[Literal['VALIDATED']] = ['VALIDATED']
 NISAR_SEARCH_CONFIGURATIONS: Sequence[Literal['PR']] = ['PR']
-# NISAR_MIN_PAIR_SEPARATION_IN_DAYS = 12
+NISAR_MIN_PAIR_SEPARATION_IN_DAYS = 5
 NISAR_MAX_PAIR_SEPARATION_IN_DAYS = 49
 
 
