@@ -135,7 +135,7 @@ def ingest_stac_item(item: dict) -> None:
     try:
         add_stac_item_to_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
     except requests.exceptions.HTTPError as e:
-        if e.response.status_code == 409 and config.STAC_EXISTS_OK:
+        if e.response is not None and e.response.status_code == 409 and config.STAC_EXISTS_OK:
             log.info(f'Exists! Updating {item["id"]} in {config.STAC_ITEMS_ENDPOINT}')
             update_stac_item_in_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
         else:
