@@ -28,7 +28,6 @@ AUTORIFT_JOB_TEMPLATE = {
         # 'publish_bucket': str | None,
         # 'frame_id' = str | None,
     },
-    # FIXME: Should stay AUTORIFT
     'job_type': 'AUTORIFT_JULIA',
     # 'name': str | None,
 }
