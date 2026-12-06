@@ -49,7 +49,7 @@ def _instruments_qualify(item: pystac.item.Item) -> bool:
         return bool('OLI' in item.properties['instruments'])
 
     else:
-        raise ValueError(f'Platform not supported: {item.properties['platform']}')
+        raise ValueError(f'Platform not supported: {item.properties["platform"]}')
 
 
 def qualifies_for_landsat_processing(

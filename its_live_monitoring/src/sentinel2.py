@@ -4,6 +4,7 @@ import json
 import logging
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import boto3
 import geopandas as gpd
@@ -19,7 +20,7 @@ import config
 SENTINEL2_CATALOG_API = 'https://earth-search.aws.element84.com/v1/'
 SENTINEL2_CATALOG = pystac_client.Client.open(SENTINEL2_CATALOG_API)
 SENTINEL2_COLLECTION_NAME = 'sentinel-2-l1c'
-SENTINEL2_COLLECTION = SENTINEL2_CATALOG.get_collection(SENTINEL2_COLLECTION_NAME)
+SENTINEL2_COLLECTION = cast(pystac.Collection, SENTINEL2_CATALOG.get_collection(SENTINEL2_COLLECTION_NAME))
 SENTINEL2_TILES_TO_PROCESS = json.loads(
     (Path(__file__).parent / 'data' / 'sentinel2_tiles_to_process.json').read_text()
 )
@@ -73,7 +74,9 @@ def get_sentinel2_stac_item(scene: str) -> pystac.Item:
                 f'{SENTINEL2_CATALOG_API}/collections/{SENTINEL2_COLLECTION_NAME}'
             )
     else:
-        results = SENTINEL2_CATALOG.search(collections=[SENTINEL2_COLLECTION_NAME], query=[f's2:product_uri={scene}.SAFE'])
+        results = SENTINEL2_CATALOG.search(
+            collections=[SENTINEL2_COLLECTION_NAME], query=[f's2:product_uri={scene}.SAFE']
+        )
         items = [item for page in results.pages() for item in page]
         if (n_items := len(items)) != 1:
             raise ValueError(

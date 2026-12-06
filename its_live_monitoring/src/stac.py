@@ -1,4 +1,5 @@
 """Simple module to POST STAC Item JSONs to the ITS_LIVE catalog."""
+
 import argparse
 import json
 import logging
@@ -26,7 +27,7 @@ def _get_stac_api_auth_headers() -> dict:
     return {'X-API-Key': config.STAC_API_TOKEN}
 
 
-def _ensure_items_endpoint(items_endpoint: str | None) -> str:
+def _ensure_items_endpoint(items_endpoint: str) -> str:
     try:
         items_endpoint = items_endpoint.rstrip('/')
         assert items_endpoint.endswith('/items')
@@ -84,9 +85,16 @@ def add_stac_item_to_catalog(stac_item: dict, items_endpoint: str) -> requests.R
     return response
 
 
-def stac_item_from_message(message: dict) -> dict | None:
-    bucket = message["s3"]["bucket"]["name"]
-    key = message["s3"]["object"]["key"]
+def stac_item_from_record(record: dict) -> dict | None:
+    """Load STAC item JSON specified in an S3 Bucket Event record.
+
+    Args:
+        record: The S3 Bucket Event record contained in a S3 Bucket Events notification message.
+
+    Returns: The deserialized STAC item JSON.
+    """
+    bucket = record['s3']['bucket']['name']
+    key = record['s3']['object']['key']
 
     if not key.endswith('.stac.json'):
         log.debug(f'Skipping! Message did not contain a STAC item: s3://{bucket}/{key}')
@@ -95,31 +103,43 @@ def stac_item_from_message(message: dict) -> dict | None:
     log.info(f'loading STAC item from s3://{bucket}/{key}')
     response = s3.get_object(Bucket=bucket, Key=key)
 
-    return json.loads(response["Body"].read().decode("utf-8"))
+    return json.loads(response['Body'].read().decode('utf-8'))
 
 
 def stac_item_from_uri(item_uri: str) -> dict:
+    """Load STAC item JSON from an S3 URI or local path.
+
+    Args:
+        item_uri: S3 URI (s3://*.stac.json) or local path (./*.stac.json)
+
+    Returns: The deserialized STAC item JSON.
+    """
     log.info(f'Loading STAC item from {item_uri}')
     if item_uri.startswith('s3://'):
         bucket, key = item_uri.removeprefix('s3://').split('/', 1)
         response = s3.get_object(Bucket=bucket, Key=key)
-        item_content = response["Body"].read().decode("utf-8")
+        item_content = response['Body'].read().decode('utf-8')
     else:
         item_content = Path(item_uri).read_text()
 
     return json.loads(item_content)
 
 
-def process_stac_item(item: dict) -> None:
-        log.info(f'Adding {item["id"]} to {config.STAC_ITEMS_ENDPOINT}')
-        try:
-            add_stac_item_to_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
-        except requests.exceptions.HTTPError as e:
-            if e.response.status_code == 409 and config.STAC_EXISTS_OK:
-                log.info(f'Exists! Updating {item["id"]} in {config.STAC_ITEMS_ENDPOINT}')
-                update_stac_item_in_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
-            else:
-                raise e
+def ingest_stac_item(item: dict) -> None:
+    """POST or PUT STAC item JSON to catalog for ingest.
+
+    Args:
+        item: JSON dictionary of the STAC item to ingest.
+    """
+    log.info(f'Adding {item["id"]} to {config.STAC_ITEMS_ENDPOINT}')
+    try:
+        add_stac_item_to_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
+    except requests.exceptions.HTTPError as e:
+        if e.response.status_code == 409 and config.STAC_EXISTS_OK:
+            log.info(f'Exists! Updating {item["id"]} in {config.STAC_ITEMS_ENDPOINT}')
+            update_stac_item_in_catalog(item, items_endpoint=config.STAC_ITEMS_ENDPOINT)
+        else:
+            raise
 
 
 def lambda_handler(event: dict, context: object) -> dict:
@@ -140,9 +160,9 @@ def lambda_handler(event: dict, context: object) -> dict:
             body = json.loads(event_record['body'])
             message = json.loads(body['Message'])
             for s3_record in message['records']:
-                item = stac_item_from_message(s3_record)
+                item = stac_item_from_record(s3_record)
                 if item is not None:
-                    process_stac_item(item)
+                    ingest_stac_item(item)
         except Exception:
             log.exception(f'Could not process message {event_record["messageId"]}')
             batch_item_failures.append({'itemIdentifier': event_record['messageId']})
@@ -154,8 +174,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.ArgumentDefaultsHelpFormatter)
     parser.add_argument('item_uri', help='STAC item URI (s3:// or local path)')
     parser.add_argument(
-        '-v', '--verbose', action='count', default=0,
-        help='Increase the logging verbosity. Can be used multiple times.'
+        '-v', '--verbose', action='count', default=0, help='Increase the logging verbosity. Can be used multiple times.'
     )
     args = parser.parse_args()
 
@@ -170,7 +189,7 @@ def main() -> None:
 
     log.debug(' '.join(sys.argv))
     item = stac_item_from_uri(args.item_uri)
-    process_stac_item(item)
+    ingest_stac_item(item)
 
 
 if __name__ == '__main__':

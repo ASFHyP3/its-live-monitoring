@@ -21,7 +21,7 @@ EARTHDATA_USERNAME = os.environ.get('EARTHDATA_USERNAME')
 # needed to deduplicate via STAC and POST new STAC items
 STAC_API_TOKEN = _nullable_str(os.environ.get('STAC_API_TOKEN', 'None'))
 STAC_EXISTS_OK = _string_is_true(os.environ.get('STAC_EXISTS_OK', 'False'))
-STAC_ITEMS_ENDPOINT = _nullable_str(os.environ.get('STAC_ITEMS_ENDPOINT', 'None'))
+STAC_ITEMS_ENDPOINT = os.environ.get('STAC_ITEMS_ENDPOINT', '')
 
 # needed to submit HyP3 jobs
 HYP3_API = os.environ.get('HYP3_API', '')

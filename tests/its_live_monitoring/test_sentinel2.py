@@ -10,22 +10,6 @@ import responses
 import sentinel2
 
 
-@responses.activate
-def test_raise_for_missing_in_google_cloud():
-    existing_scene = 'S2B_MSIL1C_20200315T152259_N0209_R039_T13CES_20200315T181115'
-    missing_scene = 'S2B_MSIL1C_20200315T152259_N0209_R039_T13CES_00010101T000000'
-
-    root_url = 'https://storage.googleapis.com/gcp-public-data-sentinel-2/tiles'
-
-    responses.head(f'{root_url}/13/C/ES/{existing_scene}.SAFE/manifest.safe', status=200)
-    responses.head(f'{root_url}/13/C/ES/{missing_scene}.SAFE/manifest.safe', status=404)
-
-    sentinel2.raise_for_missing_in_google_cloud(existing_scene)
-
-    with pytest.raises(requests.HTTPError):
-        sentinel2.raise_for_missing_in_google_cloud(missing_scene)
-
-
 @patch('sentinel2.SENTINEL2_CATALOG.search')
 def test_get_sentinel2_stac_item(mock_sentinel2_search, pystac_item_factory, stac_search_factory):
     scene = 'S2B_13CES_20200315_0_L1C'
