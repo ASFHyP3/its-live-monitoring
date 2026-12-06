@@ -1,3 +1,5 @@
+AWSTemplateFormatVersion: 2010-09-09
+
 Parameters:
   LandsatTopicArn:
     Type: String
@@ -32,22 +34,30 @@ Parameters:
     NoEcho: true
 
   PublishBucket:
+    Description: Name of the bucket ITS_LIVE product files STAC item JSON files are published in.
     Type: String
     AllowedValues:
       - its-live-data
       - its-live-data-test
 
-  StacItemsEndpoint:
+  BucketEventsTopicArn:
+    Description: ARN to the SNS Topic which broadcasts bucket events notifications for new STAC item json files.
     Type: String
-    Default: "None"
+
+  StacApiToken:
+    Description: Authorization token for the STAC Items Endpoint that allows adding, updating, and removing STAC items.
+    Type: String
+
+  StacItemsEndpoint:
+    Description: STAC Items Endpoint to use when adding, updating, or removing STAC items.
+    Type: String
 
   StacExistsOk:
+    Description: Whether it's okay to update and existing STAC item or not.
     Type: String
-    Default: "false"
     AllowedValues:
       - "false"
       - "true"
-
 
   EcrImageUri:
     Description: ECR image URI
@@ -121,7 +131,6 @@ Resources:
         granule_ur:
           - suffix: '-BURST'
 
-  # FIXME: Add STACLambda! Oh. And susbcribe to bucket notifications for its-live-data (prod) and its-live-data-test (test)
   Lambda:
     Type: AWS::Lambda::Function
     Properties:
@@ -144,7 +153,6 @@ Resources:
           EARTHDATA_PASSWORD: !Ref EarthdataPassword
           PUBLISH_BUCKET: !Ref PublishBucket
           STAC_ITEMS_ENDPOINT: !Ref StacItemsEndpoint
-          STAC_EXISTS_OK: !Ref StacExistsOk
 
   LambdaEventSourceMapping:
     Type: AWS::Lambda::EventSourceMapping
@@ -212,7 +220,22 @@ Resources:
               - ecr:GetDownloadUrlForLayer
             Resource: !Sub "arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/*"
 
+  StacStack:
+    Type: AWS::CloudFormation::Stack
+    Properties:
+      TemplateURL: its_live_monitoring/cloudformation-stac.yml
+      Parameters:
+        PublishBucket: !Ref PublishBucket
+        BucketEventsTopicArn: !Ref BucketEventsTopicArn
+        StacApiToken: !Ref StacApiToken
+        StacItemsEndpoint: !Ref StacItemsEndpoint
+        StacExistsOk: !Ref StacExistsOk
+        EcrImageUri: !Ref EcrImageUri
+
 Outputs:
   ItsLiveMonitoringQueueArn:
-    Description: "The ARN for its-live-monitoring's SQS queue"
+    Description: "The ARN for its-live-monitoring's Scene Queue SQS queue"
     Value: !GetAtt Queue.Arn
+  STACPublishingQueueArn:
+    Description: "The ARN for its-live-monitoring's STAC Publishing SQS queue"
+    Value: !GetAtt StacStack.Outputs.STACPublishingQueueArn

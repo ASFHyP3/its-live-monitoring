@@ -159,10 +159,15 @@ def lambda_handler(event: dict, context: object) -> dict:
         try:
             body = json.loads(event_record['body'])
             message = json.loads(body['Message'])
+
             for s3_record in message['records']:
-                item = stac_item_from_record(s3_record)
-                if item is not None:
-                    ingest_stac_item(item)
+                if s3_record['eventName'].startswith('ObjectCreated'):
+                    item = stac_item_from_record(s3_record)
+                    if item is not None:
+                        ingest_stac_item(item)
+                else:
+                    # TODO: handle ObjectRemoved (user initiated) and/or LifecycleExpiration events by DELETE-ing items from the STAC catalog?
+                    raise ValueError(f'Unsupported event type {s3_record["eventName"]}')
         except Exception:
             log.exception(f'Could not process message {event_record["messageId"]}')
             batch_item_failures.append({'itemIdentifier': event_record['messageId']})
