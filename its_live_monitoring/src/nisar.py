@@ -26,7 +26,13 @@ NISAR_SEARCH_MATURITIES: Sequence[Literal['VALIDATED']] = ['VALIDATED']
 NISAR_SEARCH_CONFIGURATIONS: Sequence[Literal['PR']] = ['PR']
 NISAR_MIN_PAIR_SEPARATION_IN_DAYS = 5
 NISAR_MAX_PAIR_SEPARATION_IN_DAYS = 49
-
+NISAR_CO_POL_CHANNELS = {
+    'SH': {'HH'},
+    'DH': {'HH'},
+    'SV': {'VV'},
+    'DV': {'VV'},
+    'QP': {'HH', 'VV'},
+}
 
 def get_nisar_cmr_item(scene: str) -> ASFProduct:
     """Get the CMR Metadata for a given NISAR granule."""
@@ -126,6 +132,8 @@ def get_nisar_pairs_for_reference_scene(
     tile = '_'.join(ref_name.split('_')[5:8])
     if len(stack) == 0:
         raise ValueError(f'No NISAR scenes found in {tile} stack.')
+
+    # TODO: Ensure that the secondaries have compatible polarizations with the reference -> NISAR_CO_POL_CHANNELS
 
     secondaries = [product for product in stack if product_qualifies_for_nisar_processing(product)]
     log.debug(f'Found {len(secondaries)} secondary scenes for {ref_name}')
