@@ -31,6 +31,13 @@ Parameters:
     Description: ECR image URI
     Type: String
 
+  LambdaLoggingLevel:
+    Type: String
+    Default: INFO
+    AllowedValues:
+      - INFO
+      - DEBUG
+
 Resources:
   DeadLetterQueue:
     Type: AWS::SQS::Queue

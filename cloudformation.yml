@@ -231,6 +231,7 @@ Resources:
         StacItemsEndpoint: !Ref StacItemsEndpoint
         StacExistsOk: !Ref StacExistsOk
         EcrImageUri: !Ref EcrImageUri
+        LambdaLoggingLevel: !Ref LambdaLoggingLevel
 
 Outputs:
   ItsLiveMonitoringQueueArn:
