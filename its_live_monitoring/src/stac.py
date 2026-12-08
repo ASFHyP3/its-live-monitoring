@@ -160,7 +160,7 @@ def lambda_handler(event: dict, context: object) -> dict:
             body = json.loads(event_record['body'])
             message = json.loads(body['Message'])
 
-            for s3_record in message['records']:
+            for s3_record in message['Records']:
                 if s3_record['eventName'].startswith('ObjectCreated'):
                     item = stac_item_from_record(s3_record)
                     if item is not None:
