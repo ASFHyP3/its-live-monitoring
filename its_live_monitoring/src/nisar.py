@@ -91,12 +91,15 @@ def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int =
 def get_nisar_pairs_for_reference_scene(
     reference: ASFProduct,
     *,
+    min_pair_separation: int = NISAR_MIN_PAIR_SEPARATION_IN_DAYS,
     max_pair_separation: int = NISAR_MAX_PAIR_SEPARATION_IN_DAYS,
 ) -> gpd.GeoDataFrame:
     """Generate potential ITS_LIVE velocity pairs for a given NISAR scene.
 
     Args:
         reference: The CMR metadata for a reference NISAR scene
+        min_pair_separation: How many days back from a reference scene's acquisition date to stop searching for
+            secondary scenes
         max_pair_separation: How many days back from a reference scene's acquisition date to start searching for
             secondary scenes
 
@@ -107,7 +110,7 @@ def get_nisar_pairs_for_reference_scene(
     ref_date = datetime.fromisoformat(reference.properties['startTime'])
 
     start = ref_date - timedelta(days=max_pair_separation)
-    end = ref_date - timedelta(seconds=1)
+    end = ref_date - timedelta(days=min_pair_separation, seconds=1)
 
     stack = asf.search(
         dataset='NISAR-SCIENCE-PRODUCTS',
