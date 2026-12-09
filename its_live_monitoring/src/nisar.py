@@ -34,6 +34,7 @@ NISAR_CO_POL_CHANNELS = {
     'QP': {'HH', 'VV'},
 }
 
+
 def get_nisar_cmr_item(scene: str) -> ASFProduct:
     """Get the CMR Metadata for a given NISAR granule."""
     results = asf.product_search(scene)

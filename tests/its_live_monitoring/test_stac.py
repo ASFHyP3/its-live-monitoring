@@ -33,30 +33,22 @@ def stac_item():
 @pytest.fixture
 def stac_config(monkeypatch):
     monkeypatch.setattr(stac.config, 'STAC_API_TOKEN', API_TOKEN)
-    monkeypatch.setattr(
-        stac.config, 'STAC_ITEMS_ENDPOINT', ITEMS_ENDPOINT
-    )
+    monkeypatch.setattr(stac.config, 'STAC_ITEMS_ENDPOINT', ITEMS_ENDPOINT)
     monkeypatch.setattr(stac.config, 'STAC_EXISTS_OK', False)
 
 
 @pytest.mark.parametrize('status_code', [200, 404, 500])
-def test_update_stac_item_in_catalog(
-    stac_item, stac_config, status_code
-):
+def test_update_stac_item_in_catalog(stac_item, stac_config, status_code):
     response = requests.Response()
     response.status_code = status_code
 
     with patch('stac.requests.put', return_value=response) as mock_put:
         if status_code == 200:
-            result = stac.update_stac_item_in_catalog(
-                stac_item, ITEMS_ENDPOINT
-            )
+            result = stac.update_stac_item_in_catalog(stac_item, ITEMS_ENDPOINT)
             assert result is response
         else:
             with pytest.raises(requests.exceptions.HTTPError) as exc:
-                stac.update_stac_item_in_catalog(
-                    stac_item, ITEMS_ENDPOINT
-                )
+                stac.update_stac_item_in_catalog(stac_item, ITEMS_ENDPOINT)
 
             assert exc.value.response is response
 
@@ -68,23 +60,17 @@ def test_update_stac_item_in_catalog(
 
 
 @pytest.mark.parametrize('status_code', [201, 400, 409, 500])
-def test_add_stac_item_to_catalog(
-    stac_item, stac_config, status_code
-):
+def test_add_stac_item_to_catalog(stac_item, stac_config, status_code):
     response = requests.Response()
     response.status_code = status_code
 
     with patch('stac.requests.post', return_value=response) as mock_post:
         if status_code == 201:
-            result = stac.add_stac_item_to_catalog(
-                stac_item, ITEMS_ENDPOINT
-            )
+            result = stac.add_stac_item_to_catalog(stac_item, ITEMS_ENDPOINT)
             assert result is response
         else:
             with pytest.raises(requests.exceptions.HTTPError) as exc:
-                stac.add_stac_item_to_catalog(
-                    stac_item, ITEMS_ENDPOINT
-                )
+                stac.add_stac_item_to_catalog(stac_item, ITEMS_ENDPOINT)
 
             assert exc.value.response is response
 
@@ -113,13 +99,9 @@ def test_stac_item_from_record(stac_item, key, is_stac_item):
         },
     }
 
-    response = {
-        'Body': BytesIO(json.dumps(stac_item).encode('utf-8'))
-    }
+    response = {'Body': BytesIO(json.dumps(stac_item).encode('utf-8'))}
 
-    with patch(
-        'stac.s3.get_object', return_value=response
-    ) as mock_get_object:
+    with patch('stac.s3.get_object', return_value=response) as mock_get_object:
         result = stac.stac_item_from_record(record)
 
         if is_stac_item:
@@ -137,13 +119,9 @@ def test_stac_item_from_record(stac_item, key, is_stac_item):
 def test_stac_item_from_uri(stac_item, tmp_path, use_s3):
     item_content = json.dumps(stac_item)
 
-    response = {
-        'Body': BytesIO(item_content.encode('utf-8'))
-    }
+    response = {'Body': BytesIO(item_content.encode('utf-8'))}
 
-    with patch(
-        'stac.s3.get_object', return_value=response
-    ) as mock_get_object:
+    with patch('stac.s3.get_object', return_value=response) as mock_get_object:
         if use_s3:
             uri = f's3://{BUCKET}/{KEY}'
         else:
@@ -168,13 +146,13 @@ def test_stac_item_from_uri(stac_item, tmp_path, use_s3):
     'status_code, exists_ok, should_update, should_raise',
     [
         (201, False, False, False),
-        (201, True,  False, False),
+        (201, True, False, False),
         (409, False, False, True),
-        (409, True,  True,  False),
+        (409, True, True, False),
         (400, False, False, True),
-        (400, True,  False, True),
+        (400, True, False, True),
         (500, False, False, True),
-        (500, True,  False, True),
+        (500, True, False, True),
         (None, True, False, True),
     ],
 )
@@ -194,9 +172,7 @@ def test_ingest_stac_item(
         patch('stac.update_stac_item_in_catalog') as mock_update,
     ):
         if status_code is None:
-            mock_add.side_effect = requests.exceptions.HTTPError(
-                'HTTP error without a response'
-            )
+            mock_add.side_effect = requests.exceptions.HTTPError('HTTP error without a response')
         else:
             response = requests.Response()
             response.status_code = status_code
@@ -267,7 +243,5 @@ def test_lambda_handler(stac_item):
 
         assert result == {'batchItemFailures': []}
 
-        mock_from_record.assert_called_once_with(
-            s3_notification['Records'][0]
-        )
+        mock_from_record.assert_called_once_with(s3_notification['Records'][0])
         mock_ingest.assert_called_once_with(stac_item)
