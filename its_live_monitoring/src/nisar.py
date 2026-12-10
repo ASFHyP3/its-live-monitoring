@@ -128,7 +128,7 @@ def get_nisar_pairs_for_reference_scene(
     ref_date = datetime.fromisoformat(reference.properties['startTime'])
 
     start = ref_date - timedelta(days=max_pair_separation)
-    end = ref_date - timedelta(days=min_pair_separation, seconds=1)
+    end = ref_date - timedelta(days=min_pair_separation)
 
     stack = asf.search(
         dataset='NISAR-SCIENCE-PRODUCTS',
