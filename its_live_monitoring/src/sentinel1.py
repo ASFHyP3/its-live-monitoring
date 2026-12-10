@@ -185,19 +185,25 @@ def get_sentinel1_pairs_for_reference_scene(
         # pandas sorts earliest to latest
         _, ref_products = frames[-1]
         ref_date = ref_products.startTime.min()
-        ref_input_granules = set(chain.from_iterable(ref_products.InputGranules))
+        ref_input_granules = tuple(
+            sorted({granule.removesuffix('-SLC') for granule in chain.from_iterable(ref_products.InputGranules)})
+        )
         ref_geometry = to_wkt(ref_products.geometry.union_all().simplify(0.001), rounding_precision=4)
 
         assert frame_qualifies_for_sentinel1_processing(ref_products, frame_id=frame)
 
         for sec_id, sec_products in frames[:-1]:
             if frame_qualifies_for_sentinel1_processing(sec_products, frame_id=frame):
-                sec_input_granules = set(chain.from_iterable(sec_products.InputGranules))
+                sec_input_granules = tuple(
+                    sorted(
+                        {granule.removesuffix('-SLC') for granule in chain.from_iterable(sec_products.InputGranules)}
+                    )
+                )
                 pair_data.append(
                     (
-                        tuple(g.replace('-SLC', '') for g in ref_input_granules),
+                        ref_input_granules,
                         ref_date,
-                        tuple(g.replace('-SLC', '') for g in sec_input_granules),
+                        sec_input_granules,
                         ref_geometry,
                         f'OPERA_{frame}_{ref_date.isoformat()}',
                     )
