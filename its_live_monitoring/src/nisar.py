@@ -96,7 +96,7 @@ def product_qualifies_for_nisar_processing(
     if reference_pol:
         ref_co_pols = NISAR_CO_POL_CHANNELS[reference_pol]
         sec_co_pols = NISAR_CO_POL_CHANNELS[pols]
-        if not ref_co_pols.intersection(sec_co_pols):
+        if ref_co_pols.isdisjoint(sec_co_pols):
             log.log(
                 log_level,
                 f'{scene} disqualifies for processing because it does not share a co-pol channel with the reference',
