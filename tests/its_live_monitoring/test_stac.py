@@ -189,7 +189,7 @@ def test_ingest_stac_item(
             with pytest.raises(requests.exceptions.HTTPError):
                 stac.ingest_stac_item(stac_item)
         else:
-            assert stac.ingest_stac_item(stac_item) is None
+            assert not stac.ingest_stac_item(stac_item)
 
         mock_add.assert_called_once_with(
             stac_item,
