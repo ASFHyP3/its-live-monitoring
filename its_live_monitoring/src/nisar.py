@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Literal, cast
@@ -19,11 +20,19 @@ log.setLevel(config.LOGGING_LEVEL)
 NisarPols = Literal['SH', 'SV', 'DH', 'DV', 'CL', 'CR', 'QP', 'NA']
 
 NISAR_TILES_TO_PROCESS = json.loads((Path(__file__).parent / 'data' / 'nisar_tiles_to_process.json').read_text())
-# FIXME: Which products do we want to process?
-NISAR_PRODUCTS_TO_PROCESS = ['RSLC', 'GSLC']
+NISAR_PRODUCTS_TO_PROCESS = ['RSLC']
 NISAR_POLS_TO_PROCESS = ['SH', 'SV', 'DH', 'DV', 'QP']
-# NISAR_MIN_PAIR_SEPARATION_IN_DAYS = 12
-NISAR_MAX_PAIR_SEPARATION_IN_DAYS = 183  # 6 months
+NISAR_SEARCH_MATURITIES: Sequence[Literal['VALIDATED']] = ['VALIDATED']
+NISAR_SEARCH_CONFIGURATIONS: Sequence[Literal['PR']] = ['PR']
+NISAR_MIN_PAIR_SEPARATION_IN_DAYS = 5
+NISAR_MAX_PAIR_SEPARATION_IN_DAYS = 49
+NISAR_CO_POL_CHANNELS = {
+    'SH': {'HH'},
+    'DH': {'HH'},
+    'SV': {'VV'},
+    'DV': {'VV'},
+    'QP': {'HH', 'VV'},
+}
 
 
 def get_nisar_cmr_item(scene: str) -> ASFProduct:
@@ -53,7 +62,9 @@ def get_nisar_polarizations_for_frequency(scene_name: str, *, frequency: Literal
     return cast(NisarPols, pols_by_frequency[frequency])
 
 
-def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int = logging.DEBUG) -> bool:
+def product_qualifies_for_nisar_processing(
+    product: ASFProduct, reference_pol: str | None = None, log_level: int = logging.DEBUG
+) -> bool:
     """Check if a NISAR product qualifies for processing."""
     scene = product.properties['sceneName']
     instrument = scene.split('_')[1][0]
@@ -82,6 +93,16 @@ def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int =
         log.log(log_level, f'{scene} disqualifies for processing because it has the wrong polarization')
         return False
 
+    if reference_pol:
+        ref_co_pols = NISAR_CO_POL_CHANNELS[reference_pol]
+        sec_co_pols = NISAR_CO_POL_CHANNELS[pols]
+        if ref_co_pols.isdisjoint(sec_co_pols):
+            log.log(
+                log_level,
+                f'{scene} disqualifies for processing because it does not share a co-pol channel with the reference',
+            )
+            return False
+
     log.log(log_level, f'{scene} qualifies for processing')
     return True
 
@@ -89,12 +110,15 @@ def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int =
 def get_nisar_pairs_for_reference_scene(
     reference: ASFProduct,
     *,
+    min_pair_separation: int = NISAR_MIN_PAIR_SEPARATION_IN_DAYS,
     max_pair_separation: int = NISAR_MAX_PAIR_SEPARATION_IN_DAYS,
 ) -> gpd.GeoDataFrame:
     """Generate potential ITS_LIVE velocity pairs for a given NISAR scene.
 
     Args:
         reference: The CMR metadata for a reference NISAR scene
+        min_pair_separation: How many days back from a reference scene's acquisition date to stop searching for
+            secondary scenes
         max_pair_separation: How many days back from a reference scene's acquisition date to start searching for
             secondary scenes
 
@@ -105,11 +129,13 @@ def get_nisar_pairs_for_reference_scene(
     ref_date = datetime.fromisoformat(reference.properties['startTime'])
 
     start = ref_date - timedelta(days=max_pair_separation)
-    end = ref_date - timedelta(seconds=1)
+    end = ref_date - timedelta(days=min_pair_separation)
 
     stack = asf.search(
-        dataset='NISAR',
+        dataset='NISAR-SCIENCE-PRODUCTS',
         processingLevel=reference.properties['processingLevel'],
+        dataMaturity=NISAR_SEARCH_MATURITIES,
+        productionConfiguration=NISAR_SEARCH_CONFIGURATIONS,
         relativeOrbit=reference.properties['pathNumber'],
         frame=reference.properties['frameNumber'],
         start=start,
@@ -120,10 +146,14 @@ def get_nisar_pairs_for_reference_scene(
     if len(stack) == 0:
         raise ValueError(f'No NISAR scenes found in {tile} stack.')
 
-    secondaries = [product for product in stack if product_qualifies_for_nisar_processing(product)]
+    pols = get_nisar_polarizations_for_frequency(ref_name, frequency='A')
+
+    secondaries = [product for product in stack if product_qualifies_for_nisar_processing(product, reference_pol=pols)]
     log.debug(f'Found {len(secondaries)} secondary scenes for {ref_name}')
     if len(secondaries) == 0:
-        return gpd.GeoDataFrame({'reference': [], 'reference_acquisition': [], 'secondary': [], 'job_name': []})
+        return gpd.GeoDataFrame(
+            {'reference': [], 'reference_acquisition': [], 'secondary': [], 'subset': [], 'job_name': []}
+        )
 
     pair_data = []
     for secondary in secondaries:
@@ -132,8 +162,11 @@ def get_nisar_pairs_for_reference_scene(
                 (ref_name,),
                 ref_date,
                 (secondary.properties['sceneName'],),
+                None,
                 ref_name,
             )
         )
 
-    return gpd.GeoDataFrame(pair_data, columns=['reference', 'reference_acquisition', 'secondary', 'job_name'])
+    return gpd.GeoDataFrame(
+        pair_data, columns=['reference', 'reference_acquisition', 'secondary', 'subset', 'job_name']
+    )

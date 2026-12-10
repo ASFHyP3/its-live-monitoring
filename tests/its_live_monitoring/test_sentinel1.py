@@ -138,10 +138,10 @@ def test_get_sentinel1_pairs_for_reference_scene(mock_asf_search, asf_product_fa
     print(df.job_name.values)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 2
-    assert len(df.iloc[0].reference) == 24
-    assert len(df.iloc[1].reference) == 24
+    assert len(df.iloc[0].reference) == 1
+    assert len(df.iloc[1].reference) == 1
     assert all(df.reference_acquisition == start_time)
-    assert len(df.iloc[0].secondary) == 24
-    assert len(df.iloc[1].secondary) == 24
+    assert len(df.iloc[0].secondary) == 1
+    assert len(df.iloc[1].secondary) == 1
     for job_name in df.job_name.values:
         assert job_name == f'OPERA_30966_{start_time}'

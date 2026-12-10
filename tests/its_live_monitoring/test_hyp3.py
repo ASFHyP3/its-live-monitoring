@@ -159,9 +159,12 @@ def test_submit_pairs_for_processing(mock_get_authenticated_session, mock_submit
     ]
     ref_scenes = [('LC08_L1TP_138041_20240128_20240207_02_T1',)] * 3
     names = ['LC08_L1TP_138041_20240128_20240207_02_T1'] * 3
+    subset = [None] * 3
 
     landsat_jobs = hyp3_batch_factory(zip(ref_scenes, sec_scenes))
-    landsat_pairs = gpd.GeoDataFrame({'reference': ref_scenes, 'secondary': sec_scenes, 'job_name': names})
+    landsat_pairs = gpd.GeoDataFrame(
+        {'reference': ref_scenes, 'secondary': sec_scenes, 'job_name': names, 'subset': subset}
+    )
 
     mock_get_authenticated_session.side_effect = [requests.Session()]
     mock_submit_prepared_jobs.side_effect = [landsat_jobs]
