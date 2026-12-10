@@ -62,7 +62,9 @@ def get_nisar_polarizations_for_frequency(scene_name: str, *, frequency: Literal
     return cast(NisarPols, pols_by_frequency[frequency])
 
 
-def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int = logging.DEBUG) -> bool:
+def product_qualifies_for_nisar_processing(
+    product: ASFProduct, reference_pol: str | None = None, log_level: int = logging.DEBUG
+) -> bool:
     """Check if a NISAR product qualifies for processing."""
     scene = product.properties['sceneName']
     instrument = scene.split('_')[1][0]
@@ -90,6 +92,15 @@ def product_qualifies_for_nisar_processing(product: ASFProduct, log_level: int =
     if pols not in NISAR_POLS_TO_PROCESS:
         log.log(log_level, f'{scene} disqualifies for processing because it has the wrong polarization')
         return False
+
+    ref_co_pols = NISAR_CO_POL_CHANNELS[reference_pol]
+    sec_co_pols = NISAR_CO_POL_CHANNELS[pols]
+    if reference_pol and ref_co_pols != sec_co_pols:
+        ref_quadpol_check = reference_pol == 'QP' and sec_co_pols in ref_co_pols
+        sec_quadpol_check = pols == 'QP' and ref_co_pols in sec_co_pols
+        if not ref_quadpol_check and not sec_quadpol_check:
+            log.log(log_level, f'{scene} disqualifies for processing because it has the wrong polarization')
+            return False
 
     log.log(log_level, f'{scene} qualifies for processing')
     return True
@@ -134,9 +145,9 @@ def get_nisar_pairs_for_reference_scene(
     if len(stack) == 0:
         raise ValueError(f'No NISAR scenes found in {tile} stack.')
 
-    # TODO: Ensure that the secondaries have compatible polarizations with the reference -> NISAR_CO_POL_CHANNELS
+    pols = get_nisar_polarizations_for_frequency(ref_name, frequency='A')
 
-    secondaries = [product for product in stack if product_qualifies_for_nisar_processing(product)]
+    secondaries = [product for product in stack if product_qualifies_for_nisar_processing(product, reference_pol=pols)]
     log.debug(f'Found {len(secondaries)} secondary scenes for {ref_name}')
     if len(secondaries) == 0:
         return gpd.GeoDataFrame(
