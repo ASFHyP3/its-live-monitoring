@@ -84,7 +84,6 @@ def process_scene(
         with pd.option_context('display.max_rows', None, 'display.max_columns', None, 'display.width', None):
             log.debug(pairs.sort_values(by=['secondary'], ascending=False).loc[:, ['reference', 'secondary']])
 
-    # FIXME (maybe): Could there be a gap between job success and stac publication long enough for duplication to occur?
     if len(pairs) > 0 and config.STAC_ITEMS_ENDPOINT:
         pairs = deduplicate_published_pairs(pairs)
 
