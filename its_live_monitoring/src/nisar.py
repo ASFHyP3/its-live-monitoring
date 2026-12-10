@@ -93,13 +93,14 @@ def product_qualifies_for_nisar_processing(
         log.log(log_level, f'{scene} disqualifies for processing because it has the wrong polarization')
         return False
 
-    ref_co_pols = NISAR_CO_POL_CHANNELS[reference_pol]
-    sec_co_pols = NISAR_CO_POL_CHANNELS[pols]
-    if reference_pol and ref_co_pols != sec_co_pols:
-        ref_quadpol_check = reference_pol == 'QP' and sec_co_pols in ref_co_pols
-        sec_quadpol_check = pols == 'QP' and ref_co_pols in sec_co_pols
-        if not ref_quadpol_check and not sec_quadpol_check:
-            log.log(log_level, f'{scene} disqualifies for processing because it has the wrong polarization')
+    if reference_pol:
+        ref_co_pols = NISAR_CO_POL_CHANNELS[reference_pol]
+        sec_co_pols = NISAR_CO_POL_CHANNELS[pols]
+        if not ref_co_pols.intersection(sec_co_pols):
+            log.log(
+                log_level,
+                f'{scene} disqualifies for processing because it does not share a co-pol channel with the reference',
+            )
             return False
 
     log.log(log_level, f'{scene} qualifies for processing')
