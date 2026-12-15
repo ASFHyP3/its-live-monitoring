@@ -31,7 +31,6 @@ from sentinel2 import (
     get_sentinel2_stac_item,
     is_new_scene,
     qualifies_for_sentinel2_processing,
-    raise_for_missing_in_google_cloud,
 )
 
 
@@ -57,9 +56,6 @@ def process_scene(
         if is_new_scene(scene, log_level=logging.INFO):
             reference = get_sentinel2_stac_item(scene)
             if qualifies_for_sentinel2_processing(reference, log_level=logging.INFO):
-                # hyp3-its-live will pull scenes from Google Cloud; ensure the new scene is there before processing
-                # Note: Time between attempts is controlled by they SQS VisibilityTimeout
-                raise_for_missing_in_google_cloud(scene)
                 pairs = get_sentinel2_pairs_for_reference_scene(reference)
     elif scene.startswith('L'):
         reference = get_landsat_stac_item(scene)
@@ -107,7 +103,7 @@ def product_id_from_message(message: dict) -> str:
     """Return a scene product ID from an SQS message.
 
     Args:
-        message: SQS message as received from supported satellite missions (Landsat, Sentinel-1, and Sentinel-2)
+        message: SQS message as received from supported satellite missions (Landsat, Sentinel-2, Sentinel-1, and NISAR)
 
     Returns:
         product_id: the product ID of a scene

@@ -15,6 +15,7 @@ def test_get_landsat_stac_item(mock_landsat_get_item, pystac_item_factory):
         'landsat:wrs_row': '005',
         'landsat:cloud_cover_land': 50,
         'view:off_nadir': 0,
+        'platform': 'LANDSAT_8',
     }
     collection = 'landsat-c2l1'
     expected_item = pystac_item_factory(id=scene, datetime=datetime.now(), properties=properties, collection=collection)
@@ -33,6 +34,7 @@ def test_qualifies_for_processing(pystac_item_factory):
         'landsat:wrs_row': '005',
         'landsat:cloud_cover_land': 50,
         'view:off_nadir': 0,
+        'platform': 'LANDSAT_9',
     }
     collection = 'landsat-c2l1'
 
@@ -43,10 +45,6 @@ def test_qualifies_for_processing(pystac_item_factory):
 
     item = deepcopy(good_item)
     item.collection_id = 'foo'
-    assert not landsat.qualifies_for_landsat_processing(item)
-
-    item = deepcopy(good_item)
-    item.properties['instruments'] = ['TIRS']
     assert not landsat.qualifies_for_landsat_processing(item)
 
     item = deepcopy(good_item)
@@ -97,6 +95,22 @@ def test_qualifies_for_processing(pystac_item_factory):
     item.properties['view:off_nadir'] = 14.065
     assert landsat.qualifies_for_landsat_processing(item)
 
+    instruments = ['TM', 'TM', 'ETM', 'OLI', 'OLI']
+    platforms = ['LANDSAT_4', 'LANDSAT_5', 'LANDSAT_7', 'LANDSAT_8', 'LANDSAT_9']
+    for instrument, platform in zip(instruments, platforms):
+        item = deepcopy(good_item)
+        item.properties['instruments'] = [instrument]
+        item.properties['platform'] = platform
+        assert landsat.qualifies_for_landsat_processing(item)
+
+    instruments = ['MSS', 'MSS', 'ANY', 'TIRS', 'TIRS']
+    platforms = ['LANDSAT_4', 'LANDSAT_5', 'LANDSAT_6', 'LANDSAT_8', 'LANDSAT_9']
+    for instrument, platform in zip(instruments, platforms):
+        item = deepcopy(good_item)
+        item.properties['instruments'] = [instrument]
+        item.properties['platform'] = platform
+        assert not landsat.qualifies_for_landsat_processing(item)
+
 
 @patch('landsat.LANDSAT_CATALOG.search')
 def test_get_landsat_pairs_for_reference_scene(mock_landsat_get_item, pystac_item_factory, stac_search_factory):
@@ -107,6 +121,7 @@ def test_get_landsat_pairs_for_reference_scene(mock_landsat_get_item, pystac_ite
         'landsat:wrs_row': '005',
         'landsat:cloud_cover_land': 50,
         'view:off_nadir': 0,
+        'platform': 'LANDSAT_8',
     }
     collection = 'landsat-c2l1'
 
@@ -127,11 +142,12 @@ def test_get_landsat_pairs_for_reference_scene(mock_landsat_get_item, pystac_ite
         datetime(2024, 1, 12, 4, 29, 55, tzinfo=UTC),
         datetime(2024, 1, 4, 4, 30, 3, 184014, tzinfo=UTC),
     ]
+    sec_platforms = ['LANDSAT_9', 'LANDSAT_8', 'LANDSAT_9']
     sec_items = []
-    for scene, date_time in zip(sec_scenes, sec_date_times):
-        sec_items.append(
-            pystac_item_factory(id=scene, datetime=date_time, properties=properties, collection=collection)
-        )
+    for scene, date_time, sec_platform in zip(sec_scenes, sec_date_times, sec_platforms):
+        props = deepcopy(properties)
+        props['platform'] = sec_platform
+        sec_items.append(pystac_item_factory(id=scene, datetime=date_time, properties=props, collection=collection))
 
     mock_landsat_get_item.side_effect = [stac_search_factory(sec_items)]
     df = landsat.get_landsat_pairs_for_reference_scene(ref_item)
@@ -154,6 +170,7 @@ def test_get_landsat_pairs_for_off_nadir_reference_scene(
         'landsat:wrs_row': '005',
         'landsat:cloud_cover_land': 50,
         'view:off_nadir': 14.065,
+        'platform': 'LANDSAT_8',
     }
     collection = 'landsat-c2l1'
 
@@ -171,10 +188,12 @@ def test_get_landsat_pairs_for_off_nadir_reference_scene(
     ]
     sec_date_times = ['2024-01-20T04:30:03.658618Z', '2024-01-12T04:29:55.948514Z', '2024-01-04T04:30:03.184014Z']
     sec_off_nadir_angles = [14.049, 14.147, 14.100]
+    sec_platforms = ['LANDSAT_9', 'LANDSAT_8', 'LANDSAT_9']
     sec_items = []
-    for scene, date_time, off_nadir in zip(sec_scenes, sec_date_times, sec_off_nadir_angles):
+    for scene, date_time, off_nadir, platform in zip(sec_scenes, sec_date_times, sec_off_nadir_angles, sec_platforms):
         props = deepcopy(properties)
         props['view:off_nadir'] = off_nadir
+        props['platform'] = platform
         sec_items.append(pystac_item_factory(id=scene, datetime=date_time, properties=props, collection=collection))
 
     mock_landsat_get_item.side_effect = [stac_search_factory(sec_items)]

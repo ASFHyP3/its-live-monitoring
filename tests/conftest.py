@@ -121,7 +121,7 @@ def asf_stack_factory(asf_product_factory):
 @pytest.fixture
 def hyp3_job_factory():
     def create_hyp3_job(granules: list) -> sdk.Job:
-        return NonCallableMock(job_parameters={'reference': granules[0], 'secondary': granules[1]})
+        return NonCallableMock(job_parameters={'reference': granules[0], 'secondary': granules[1], 'subset': None})
 
     return create_hyp3_job
 
