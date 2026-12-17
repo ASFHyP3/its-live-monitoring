@@ -32,6 +32,10 @@ inputs:
     required: true
   STAC_EXISTS_OK:
     required: true
+  BUCKET_EVENTS_TOPIC_ARN:
+    required: true
+  STAC_API_TOKEN:
+    required: true
 
 runs:
   using: composite
@@ -62,6 +66,8 @@ runs:
             EcrImageUri=${{ inputs.ECR_IMAGE_URI }} \
             StacItemsEndpoint=${{ inputs.STAC_ITEMS_ENDPOINT }} \
             StacExistsOk=${{ inputs.STAC_EXISTS_OK }}
+            BucketEventsTopicArn=${{ inputs.BUCKET_EVENTS_TOPIC_ARN }}
+            StacApiToken=${{ inputs.STAC_API_TOKEN }}
 
         export CF_TEMPLATE_BUCKET=${{ inputs.CF_TEMPLATE_BUCKET }}
         export ITS_LIVE_MONITORING_QUEUE_ARN=$( \
