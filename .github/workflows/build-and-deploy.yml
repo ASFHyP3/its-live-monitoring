@@ -128,3 +128,5 @@ jobs:
           STAC_ITEMS_ENDPOINT: ${{ vars.STAC_ITEMS_ENDPOINT }}
           STAC_EXISTS_OK: ${{ vars.STAC_EXISTS_OK }}
           ECR_IMAGE_URI: ${{ needs.dockerize.outputs.image_uri }}
+          BUCKET_EVENTS_TOPIC_ARN: ${{ vars.BUCKET_EVENTS_TOPIC_ARN }}
+          STAC_API_TOKEN: ${{ secrets.STAC_API_TOKEN }}
